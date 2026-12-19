@@ -53,6 +53,9 @@
 #define BSP_BTN_ADC_UNIT     ADC_UNIT_1
 #define BSP_BTN_ADC_CHANNEL  ADC_CHANNEL_0    // GPIO0
 #define BSP_BTN_COUNT        3
+// 三键共用的那一个 GPIO。除 ADC 读取外,deep sleep 的按键唤醒也用它:任一键都把
+// 该脚拉到低电平,所以唤醒按低电平触发。
+#define BSP_BTN_GPIO         0
 
 // 按键判定时序(ms):由 BSP 显式下发给 button 组件,不依赖它的 Kconfig 默认值。
 // 短按判定窗口 180ms 与组件默认一致,写在这里是为了和应用手感放在一起调;
@@ -61,18 +64,33 @@
 #define BSP_BTN_SHORT_PRESS_MS  180   // 短按(单击)判定窗口
 #define BSP_BTN_LONG_PRESS_MS   500   // 长按触发时间
 
+// 按键锁(在电压解码层,早于 button 组件的事件判定):
+// 按住的键触点短暂断开时,电压会一路扫过上方各键的窗口;组件自身去抖只有约 10ms,
+// 扫过时在别的窗口停留稍久就会被报成那个键。所以:
+// - 空闲时,新窗口须连续稳定 CONFIRM 才认作按下(顺带跳过按下过程中扫过的中间档);
+// - 锁定某键后,任何别的读数(含松开态)须连续稳定 HOLD 才改判,短暂断触被吸收。
+// 代价:按下事件晚约 40ms、抬起事件晚约 120ms 上报;按下到抬起的时长相应多出约 80ms。
+#define BSP_BTN_CONFIRM_MS   40
+#define BSP_BTN_HOLD_MS      120
+
 // 每键的电压窗口 {min_mV, max_mV};边界取相邻档中点。
 // 确定键上界留宽到 1900,是为了和松开态的 3300mV 拉开距离。
 #define BSP_BTN_MV_TABLE  { {0, 150}, {150, 447}, {447, 1900} }
+// 高于最高按键窗口即视为松开态(松开约 3300mV)。入睡前据此拒绝在按键被
+// 按住时休眠——否则低电平唤醒条件在入睡瞬间就成立(见 bsp_button.h)。
+#define BSP_BTN_MV_RELEASED_MIN  1900
 
 // ============================================================================
-// I2C:ES8311(音频 codec)与 CW2017(电量计)共用一条总线
+// I2C:ES8311(音频 codec)、CW2017(电量计)和体感版的 QMI8658A 共用一条总线
 // ============================================================================
 #define BSP_I2C_PORT         I2C_NUM_0
 #define BSP_I2C_SDA          10
 #define BSP_I2C_SCL          7
 #define BSP_I2C_ES8311_ADDR  0x18    // 7 位地址(8 位形式为 0x30)
 #define BSP_I2C_CW2017_ADDR  0x63    // 7 位地址
+// 仅体感版有加速度计和陀螺仪。按 SA0 电平探测两个可能的 7 位地址。
+#define BSP_I2C_QMI8658A_ADDR_HIGH  0x6A    // SA0 高或悬空
+#define BSP_I2C_QMI8658A_ADDR_LOW   0x6B    // SA0 低
 
 // ============================================================================
 // 音频:ES8311,I2S 全双工(同端口一 tx 一 rx,共用 MCLK/BCLK/WS)

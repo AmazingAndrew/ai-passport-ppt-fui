@@ -35,10 +35,11 @@ AI 应先完成以下检查：
 | 背光 | LCD LED 背光 | GPIO21，LEDC 5 kHz/10 bit | PWM 亮度控制 |
 | 按键 | UP/DOWN/OK 三键电阻分压 | GPIO0 / ADC1_CH0 | 事件与实时电压页 |
 | 音频 | ES8311，播放 + 麦克风录音 | I2C 控制 + I2S0 全双工 | 播放与录音页 |
+| 体感 | 仅 Motion 版配备 QMI8658A | 共享 I2C0 | 可选加速度计与陀螺仪驱动 |
 | 电池 | CW2017 电量计 | 共享 I2C0，地址 0x63 | 可缺省 SOC/电压驱动 |
 | Wi-Fi | ESP32-C3 2.4 GHz STA | 应用页按需初始化 | 扫描页 |
 | Bluetooth LE | ESP32-C3 NimBLE peripheral | 应用页按需初始化 | 不可连接广播页 |
-| 低功耗 | ESP32-C3 light/deep sleep | RTC timer 唤醒 | 2 秒 light sleep 和 5 秒 deep sleep 模式 |
+| 低功耗 | ESP32-C3 light/deep sleep | RTC timer 与 GPIO0 按键唤醒 | 2 秒 light sleep 和 5 秒 deep sleep 模式 |
 | 日志 | USB Serial/JTAG | 原生 USB GPIO18/19 | 已配置 |
 
 ## 3. 引脚表与资源所有权
@@ -54,7 +55,7 @@ AI 应先完成以下检查：
 | 4 | I2S DIN | 输入 | ES8311 → MCU，录音数据 |
 | 5 | I2S BCLK | 输出 | 与收发共用 |
 | 6 | I2S MCLK | 输出 | codec 配置要求使用 MCLK |
-| 7 | I2C SCL | 双向开漏 | ES8311 与 CW2017 共用 I2C0 |
+| 7 | I2C SCL | 双向开漏 | ES8311、CW2017 与可选的 QMI8658A 共用 I2C0 |
 | 8 | LCD SCLK | SPI 输出 | SPI2，80 MHz，mode 0 |
 | 9 | LCD MOSI | SPI 输出 | 当前没有 MISO，不能读屏 |
 | 10 | I2C SDA | 双向开漏 | 软件启用内部上拉；实际硬件仍应有合适外部上拉 |
@@ -73,7 +74,7 @@ LCD RST 和功放 PA 使能均定义为 `-1`：LCD 复位使用软件路径，�
 | SPI2 | 显示 BSP | 当前固件专用于 ST7789P3，未配置 MISO。 |
 | LEDC low-speed timer 0/channel 0 | 背光 BSP | 新 PWM 功能必须选择不冲突的 timer/channel，并复核时钟变化。 |
 | ADC1 / channel 0 | 按键 BSP | 按键识别与实时电压共用一个 oneshot unit，不可再创建第二个 ADC1 所有者。 |
-| I2C0 | `bsp_i2c` | ES8311 与 CW2017 共用唯一 bus handle，客户端不得重建总线。 |
+| I2C0 | `bsp_i2c` | ES8311、CW2017 与可选的 QMI8658A 共用唯一 bus handle，客户端不得重建总线。 |
 | I2S0 | 音频 BSP | TX/RX 全双工，共用 MCLK/BCLK/WS。 |
 | USB Serial/JTAG | 控制台配置 | GPIO18/19 属于当前控制台路径。 |
 | 内部 RAM/DMA | 显示、LVGL、音频、无线、任务 | 无 PSRAM；总空闲堆和最大连续块都必须检查。 |
@@ -117,11 +118,12 @@ app_main
 - `bsp_button.h`：三键事件与校准电压读取。
 - `bsp_audio.h`：codec 初始化、格式、阻塞式 PCM 收发和音量。
 - `bsp_battery.h`：SOC 与电压。
+- `bsp_motion.h`：可选体感芯片的初始化、采样和关闭。
 - `bsp_pins.h`：硬件常量，不承载业务逻辑。
 
 显示、按键、音频和 LVGL 成功初始化后可重复调用。显示、按键与音频在 BSP 中途失败时会释放本次取得的资源；LVGL display/回调注册失败时只移除 display，保留已初始化的 port 供重试。port 自身初始化失败需要重启，因为依赖的异步清理没有公开的完成握手。其他底层回滚失败也会明确报错并拒绝覆盖仍存活的句柄。BSP 初始化由单一所有者串行执行；当前没有统一 deinit API，不要假设可以在运行时任意销毁和重建总线/驱动。
 
-按键回调运行在共享 `esp_timer` 任务中，只负责将输入加入队列并立即返回。demo 生命周期任务负责页面导航，并在不持有 LVGL 锁时启动或停止慢服务。退出页面时先以有界等待停止 producer，再持锁删除定时器和 UI 对象。音频与 light-sleep 工作任务使用协作取消和明确的退出握手，不再强制删除仍可能访问外设或 UI 的任务。低功耗工作任务会在两种睡眠前强制暂停 ES8311 并回读校验，在 light sleep 返回后恢复。deep sleep 时则先暂停并校验 CW2017，再强制暂停 ES8311，停止和释放 I2S，释放共享 I2C 引脚，阻止后续 LVGL 刷屏，休眠 LCD 并保持安全引脚电平，最后进入 deep sleep。单个外设失败会记录日志，但不会让系统卡在唤醒状态；终端引脚释放后若意外返回则重启。deep sleep 唤醒同样会重启应用并走正常 BSP 初始化流程。
+按键回调运行在共享 `esp_timer` 任务中，只负责将输入加入队列并立即返回。demo 生命周期任务负责页面导航，并在不持有 LVGL 锁时启动或停止慢服务。退出页面时先以有界等待停止 producer，再持锁删除定时器和 UI 对象。音频与 light-sleep 工作任务使用协作取消和明确的退出握手，不再强制删除仍可能访问外设或 UI 的任务。低功耗工作任务会在两种睡眠前强制暂停 ES8311 并回读校验，在 light sleep 返回后恢复。deep sleep 时先把三键共用的 ADC 按键脚交回普通数字输入并恢复上拉，将 GPIO0 作为低电平按键唤醒源与 RTC 定时器一起武装，再暂停并校验 CW2017、强制暂停 ES8311、停止和释放 I2S、释放共享 I2C 引脚、阻止后续 LVGL 刷屏、休眠 LCD 并保持安全引脚电平，最后进入 deep sleep。按键脚交回失败会重启设备（交回一旦开始即不可逆，回到页面会留下无法接收输入的界面）；其余外设失败会记录日志，但不会让系统卡在唤醒状态。终端引脚释放后若意外返回则重启。deep sleep 唤醒同样会重启应用并走正常 BSP 初始化流程。
 
 Wi-Fi、NimBLE 和 light/deep sleep 直接使用 ESP-IDF API，不属于板级 BSP。`demo_radio.c` 只管理 NVS、`esp_netif` 和默认 event loop 这些应用级共享前置。Wi-Fi 和 BLE 页在页面创建后初始化高内存占用的无线栈，在删除页面前停止并释放；不自动抹除已有 NVS 数据来掩盖分区错误。deep sleep 会按 ESP32-C3 语义重启应用，示例用 RTC slow memory 记录唤醒次数。
 
@@ -159,6 +161,22 @@ LVGL 非线程安全：
 
 显示和圆角回调必须在同一个可递归 LVGL port 锁内注册，先于第一帧 flush。注册失败后不能留下未遮罩的显示，也不能重新初始化旧任务可能仍在运行的 port。
 
+### 屏幕截帧
+
+`bsp_display_capture_begin(cb)` / `bsp_display_capture_end()`（见
+`bsp_display_capture.h`）把下一次刷新的每个刷新区以
+`{x, y, w, h, pixels, stride}` 交给 `cb`——即套完圆角遮罩、即将送往
+面板链路的 RGB565，全程零额外整屏缓冲。在 `bsp_lvgl_lock()` 内
+（或 `bsp_lvgl_init()` 之前）调用 `begin`，随后 invalidate 屏幕，在
+回调里按坐标把各区域拼进自己的缓冲。三条契约性告诫：`stride` 是
+每行字节数、可能大于 `w * 2`；各区域按 flush 顺序送达，整帧只有
+在一轮完整刷新后才拼得齐；`pixels` 归渲染器所有、仅在回调内有效。
+回调运行在 LVGL 渲染任务中，只能做有界拷贝：不得在回调里经 UART/USB
+发送像素、写 Flash、获取 LVGL 锁或阻塞等待队列，应在自己的任务里再发送。
+字节为 LVGL 原生小端 RGB565（面板的字节交换发生在其后；纯黑两种
+字节序同为 0）。回调内可以调用 `end()`，当前区域之后即停止投递。
+主机测试 `tests/test_bsp_display_capture.c` 冻结该状态机。
+
 ## 6. ADC 三按键
 
 三个物理按键共享 GPIO0：3.3 V 经外部 10 kΩ 上拉到 ADC 节点，按键按下后分别通过 0 Ω、1 kΩ、2.2 kΩ 接地。
@@ -177,6 +195,7 @@ LVGL 非线程安全：
 - BSP 拥有唯一的 ADC1 oneshot unit 和校准句柄，通过公开 `iot_button` 驱动接口管理三个静态驱动；`bsp_button_read_mv()` 也复用它们。不要为电压显示另建 ADC1 unit。
 - ADC 衰减为 `ADC_ATTEN_DB_12`，每轮轮询三个按键复用一次平均采样，半开窗口避免边界同时命中两个键。
 - 校准创建失败会中止初始化并回滚；读取或换算失败视为未按下，而不是把无效电压作为 0 mV 触发 UP。BSP 不使用依赖的 ADC 索引注册表，避免部分分配失败后遗留占用索引、阻止重试。
+- 一次只报告一个键：两键同按得到的电压不落在任何窗口，应用不要设计双键组合。三个驱动共享一个经按键锁解码的键值：空闲时，读数须在同一窗口连续稳定 `BSP_BTN_CONFIRM_MS`（40 ms）才判为按下，顺带跳过按下过程中电压扫过的中间档；锁定某键后，任何别的读数（含松开态）须连续保持 `BSP_BTN_HOLD_MS`（120 ms）才改判。按住的键触点短暂断开时，节点电压会扫过上方每个键的窗口，持续时间超过 button 组件约 10 ms 的去抖，没有按键锁时会被报成相邻的键或让长按提前结束。代价是按下事件晚约 40 ms、抬起事件晚约 120 ms 上报，测得的按压时长多出约 80 ms。`bsp_button_glitch_count()` 统计被锁吸收的异常读数，长按期间持续增长说明触点在断续。读取失败视为无键：不会触发按下，按住的键在保持时间内也不会因此抬起。这些参数的实测依据见[长按误读经验条目](../reference/shinku-chen/adc-ladder-keypad-long-press-misread.zh_CN.md)。
 - 回调来自 button 组件使用的共享 `esp_timer` 任务，只能入队或执行同等级的有界操作，不能阻塞、录音、播放或访问 UI。
 - 事件包括 PRESS、CLICK、DOUBLE、LONG。应用菜单主要消费 CLICK；页面中的 OK LONG 被全局拦截用于返回。
 - 按键判定时序由 BSP 显式下发（`BSP_BTN_SHORT_PRESS_MS` = 180 ms、`BSP_BTN_LONG_PRESS_MS` = 500 ms，见 `bsp_pins.h`），不依赖组件 Kconfig 默认的 180 / 1500 ms：三个小按键上按住 1.5 s 才触发长按偏迟钝。组件对 `BUTTON_LONG_PRESS_TIME_MS` 的 Kconfig 下限同样是 500 ms，更短的长按只能在代码里下发。
@@ -190,13 +209,24 @@ I2C0 使用 SDA GPIO10、SCL GPIO7。ES8311 地址为 7 bit `0x18`，CW2017 为 
 重要规则：
 
 - 不要在同一个 I2C port 上为扫描或单个设备再创建临时 master bus。
-- IDF 5.5.3 中，重复建总线后走错误清理可能解绑正式 SDA/SCL，使两个芯片同时失联。扫描必须用现有总线上的 `i2c_master_probe()`。
+- IDF 5.5.3 中，重复建总线后走错误清理可能解绑正式 SDA/SCL，使总线上的设备同时失联。扫描必须用现有总线上的 `i2c_master_probe()`。
 - `bsp_i2c_scan()` 扫描 0x08–0x77，适合启动诊断；它返回 OK 只表示扫描完成，不表示一定找到设备。
 - CW2017 设备速率明确为 100 kHz。ES8311 控制接口由 `esp_codec_dev` 管理。
 - ES8311 创建控制接口时库 API 要求 8 bit 地址，因此传入 `0x18 << 1`；其他使用 7 bit 地址的 ESP-IDF API 不应照搬此移位。
 - deep sleep 时必须先完成 CW2017 和 ES8311 的写入/回读，再调用 `bsp_i2c_prepare_deep_sleep()`。该终端接口把 SDA/SCL 切换为关闭两种内部上下拉的输入；重启前不得再发起 I2C 事务。板上外部上拉电阻及其静态电流仍是硬件特性。
 
 故障定位顺序：确认 `bsp_i2c_init()` 日志 → 扫描是否看到 0x18/0x63 → 检查供电、地、SDA/SCL 和外部上拉 → 检查地址格式 → 检查是否错误创建了第二条同 port 总线。
+
+### 可选体感输入
+
+只有 Motion 版配备 QMI8658A，默认菜单不会启动它。扫描日志中的 `QMI8658A?` 只是候选地址。先检查 [`bsp_motion_init()`](../../components/bsp/include/bsp_motion.h) 的返回值，确认连续读到多个新样本后再启用体感。
+
+1. 串行完成总线启动。体感接口会阻塞，由同一个工作任务调用。倾斜检测选 `BSP_MOTION_ACCEL`，六轴采样选 `BSP_MOTION_ACCEL_GYRO`。驱动按需探测两个候选地址，先核对芯片标识，再复位并等待启动。收到 `ESP_ERR_NOT_FOUND` 时改用按键或提示需要 Motion 版。总线错误不足以判定硬件版本。
+2. 调用 `bsp_motion_read(&sample)`，仅 `ESP_OK` 会更新输出。遇到 `ESP_ERR_NOT_FINISHED` 就跳过本轮，让出 CPU 后再读。用单调时钟记录最后一次成功时间。24 位采样计数器会回绕，单位并非毫秒。即使旧读数看起来正常，过期也要停止使用。
+3. 数据按传感器原始 XYZ 排列，每 g 为 8192 个计数，每度每秒为 64 个计数。仅开加速度计时，陀螺仪字段全为零。握姿校准、屏幕方向转换和手势阈值由应用处理，参见[游戏中的体感输入](../reference/lewangdev/motion-input-games.zh_CN.md)。
+4. 切换模式、持续故障后恢复或深睡前释放共享总线时，先停采并调用 `bsp_motion_deinit()`。它关闭采样，只释放本设备句柄。清理失败时先重试清理，成功后再初始化。释放 I2C 引脚后禁止重试。
+
+实机验收时记录版本和板次。检查标准版在没有传感器时能否正常启动，再在 Motion 版验证两种模式、静止约 1 g、各轴转动、释放后重启采样，以及与音频和电量读取并用的情况。
 
 ## 8. ES8311 音频
 
@@ -244,7 +274,22 @@ Audio demo 的工作任务在 PCM 分块之间检查取消状态，并在页面�
 
 ## 9. CW2017 电池计
 
-CW2017 在共享 I2C 地址 0x63。初始化读取 VERSION 确认在线，并检查 profile 更新标志以及全部 80 字节内容。需要更新时，驱动让电量计进入睡眠态，写入并读回校验优特利 520mAh 电芯的厂家 profile，置更新标志，再按 `0x30` 到 `0x00` 的规定时序重启，最长等待 5 秒取得有效 SOC。更换电芯时必须取得匹配的厂家 profile，并重新完成充放电验证。
+当前配置对应万锂新能源 500 mAh 电芯，参数版本为 profile2 / XIL40X，日期为
+2026-10-20。[厂家原始 80 字节参数](../../assets/battery/wanli-500mah-profile2-xil40x-20261020.txt)
+和[来源／哈希记录](../../assets/README.zh_CN.md#电池参数battery)随固件保留。
+它替换旧电芯参数；标称容量相同不意味着参数可以互换。本次修改不改变充电
+电路、电流、电压限制、引脚映射、Flash 分区或 NVS 格式。
+
+CW2017 在共享 I2C 地址 0x63。初始化读取 VERSION 确认在线，并检查 profile 更新标志以及全部 80 字节内容。需要更新时，驱动让电量计进入睡眠态，写入并读回校验所配置的 profile，置更新标志，再按 `0x30` 到 `0x00` 的规定时序重启，最长等待 5 秒取得有效 SOC（SOC 与电压须同时可信，重启重算窗口里的 0 假值不放行；超时软降级——保留句柄，运行期读数继续返回芯片当前值，重试只重跑等待）。参数已匹配时直接复用，不重复写入。就绪日志记录实际 SOC 和电压（`-1` 表示本次读取不可用）。更换电芯时必须取得匹配的厂家 profile，并重新完成充放电验证。
+
+就绪检查接受 0..100 范围内的 SOC，但不会等待电压读数非零。因此，初始化成功
+不保证更新参数后的首个 SOC／电压快照已经稳定；应复查后续读数，不能把初始
+零值作为标定证据。
+
+升级验收时，检查首次启动的参数写入与就绪日志，再重启确认走参数匹配路径，
+并检查 SOC／mV 是否合理。写入、读回或启动成功不代表已完成不同充放电阶段、
+温度及负载下的 SOC 精度验证。仍使用其他电芯的板卡必须保留对应参数，不能
+仅因同为 500 mAh 就使用本次替换参数。
 
 - SOC：读 0x04–0x05，仅返回高字节整数百分比；大于 100 视为未就绪并返回 `-1`。
 - 电压：读 0x02–0x03 的 14 bit 值，换算为 `raw × 312.5 µV`，API 返回 mV。
@@ -481,7 +526,7 @@ idf.py flash monitor
 | 电量显示 `--` | 0x63 是否应答、SOC 是否读到 >100/0xFF、profile/启动等待 |
 | Wi-Fi/BLE 第二次进入失败 | 退出页时是否已停止并 deinit radio stack，NVS/event loop 是否只初始化一次 |
 | light sleep 后黑屏 | timer wake source、`esp_light_sleep_start()` 错误日志、唤醒后是否恢复背光 |
-| deep sleep 后未重启 | timer wake source、启动日志的 wake cause、页面 RTC 计数；当前 demo 使用 RTC timer 唤醒 |
+| deep sleep 后未重启 | timer/GPIO wake source、启动日志的 wake cause、页面 RTC 计数；当前 demo 用 RTC timer 或 GPIO0 按键唤醒 |
 | 加大 UI 后 I2S NO_MEM | LCD 双缓冲/LVGL pool 与 I2S DMA 争夺内部 RAM |
 | 中文显示为方框 | Montserrat 14/20 不含 CJK glyph；编译并选用中文字体子集，为混排配置 fallback，并在真机核对全部字符 |
 

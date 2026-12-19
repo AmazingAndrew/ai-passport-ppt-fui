@@ -5,50 +5,130 @@ mode="${1:---all}"
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 usage() {
-    echo "Usage: $0 [--all|--static|--firmware]" >&2
+    cat >&2 <<USAGE
+Usage: $0 [--all|--static|--firmware]
+
+Environment:
+  ACTIONLINT=fetch    (default) use ACTIONLINT_BIN, actionlint on PATH, or the
+                      cached binary; otherwise download the checksum-pinned release.
+  ACTIONLINT=offline  never download; use a local binary if one exists, otherwise
+                      report "actionlint: SKIPPED" and continue.
+  ACTIONLINT=<path>   use this actionlint executable.
+  ACTIONLINT_BIN      preinstalled actionlint, honoured by fetch and offline.
+USAGE
+}
+
+# Print the actionlint executable to use, or nothing when offline mode finds none.
+resolve_actionlint() {
+    local mode="${ACTIONLINT:-fetch}"
+    local candidate
+
+    case "${mode}" in
+        fetch|offline) ;;
+        *)
+            if [[ -f "${mode}" && -x "${mode}" ]]; then
+                printf '%s\n' "${mode}"
+                return 0
+            fi
+            echo "ERROR: ACTIONLINT must be fetch, offline, or an executable path (got '${mode}')" >&2
+            return 2
+            ;;
+    esac
+
+    candidate="${ACTIONLINT_BIN:-}"
+    if [[ -z "${candidate}" ]]; then
+        candidate="$(command -v actionlint || true)"
+    fi
+    if [[ -n "${candidate}" && -x "${candidate}" ]]; then
+        printf '%s\n' "${candidate}"
+        return 0
+    fi
+    if [[ "${mode}" == "offline" ]]; then
+        ./tools/install-actionlint.sh --cached-only || true
+        return 0
+    fi
+    ./tools/install-actionlint.sh
 }
 
 run_static_checks() {
     local actionlint_bin
+    local actionlint_skipped=0
     local test_dir
+    local dead_strip_flag
+
+    # Apple ld does not accept --gc-sections; -dead_strip is the equivalent.
+    dead_strip_flag="-Wl,--gc-sections"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        dead_strip_flag="-Wl,-dead_strip"
+    fi
 
     python3 tools/check_repo.py
+    python3 tools/check_glyphs.py
 
-    actionlint_bin="${ACTIONLINT_BIN:-}"
-    if [[ -z "${actionlint_bin}" ]]; then
-        actionlint_bin="$(command -v actionlint || true)"
+    actionlint_bin="$(resolve_actionlint)"
+    if [[ -n "${actionlint_bin}" ]]; then
+        "${actionlint_bin}" -color .github/workflows/*.yml
+        echo "actionlint: PASS"
+    else
+        actionlint_skipped=1
+        echo "actionlint: SKIPPED (offline mode: ACTIONLINT=offline and no local binary)"
     fi
-    if [[ -z "${actionlint_bin}" || ! -x "${actionlint_bin}" ]]; then
-        actionlint_bin="$(./tools/install-actionlint.sh)"
-    fi
-    "${actionlint_bin}" -color .github/workflows/*.yml
 
     test_dir="$(mktemp -d /tmp/ai-passport-host-tests.XXXXXX)"
-    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
-        tests/test_ui_pixel_math.c main/ui_pixel_math.c \
-        -o "${test_dir}/test_ui_pixel_math"
-    "${test_dir}/test_ui_pixel_math"
+    # The baseline hardware-test demo (marked by main/demo.h) carries its own
+    # host tests. Derivative application branches replace the demo and may
+    # remove it entirely, so its tests run only while the demo is present; a
+    # partly removed demo still fails because each test compiles its sources.
+    local demo_present=0
+    if [[ -f main/demo.h ]]; then
+        demo_present=1
+    fi
+    if [[ "${demo_present}" == 1 ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_ui_pixel_math.c main/ui_pixel_math.c \
+            -o "${test_dir}/test_ui_pixel_math"
+        "${test_dir}/test_ui_pixel_math"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_demo_navigation.c main/demo_navigation.c \
+            -o "${test_dir}/test_demo_navigation"
+        "${test_dir}/test_demo_navigation"
+    fi
+    # key_guard.h is reusable; test its behaviour whenever a branch keeps it.
+    if [[ -f main/key_guard.h ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_key_guard.c -o "${test_dir}/test_key_guard"
+        "${test_dir}/test_key_guard"
+    fi
+    # PPT controller application logic (pure, host-testable).
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
         tests/test_ppt_timer.c main/ppt_timer.c \
         -o "${test_dir}/test_ppt_timer"
     "${test_dir}/test_ppt_timer"
-    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
-        -Itests/demo_stubs -Imain \
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Itests/demo_stubs -Imain \
         tests/test_ui_fui_ppt_layout.c main/ui_fui_ppt.c \
         -o "${test_dir}/test_ui_fui_ppt_layout"
     "${test_dir}/test_ui_fui_ppt_layout"
-    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
-        tests/test_demo_navigation.c main/demo_navigation.c \
-        -o "${test_dir}/test_demo_navigation"
-    "${test_dir}/test_demo_navigation"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"
     "${test_dir}/test_bsp_display_rounding"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/include \
+        tests/test_bsp_display_capture.c components/bsp/src/bsp_display_capture.c \
+        -o "${test_dir}/test_bsp_display_capture"
+    "${test_dir}/test_bsp_display_capture"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_es8311_sleep_check.c components/bsp/src/bsp_es8311_sleep_check.c \
         -o "${test_dir}/test_bsp_es8311_sleep_check"
     "${test_dir}/test_bsp_es8311_sleep_check"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+        -Itests/battery_stubs -Itests/bsp_stubs -Icomponents/bsp/include \
+        tests/test_bsp_battery.c -o "${test_dir}/test_bsp_battery"
+    "${test_dir}/test_bsp_battery"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+        -Itests/battery_stubs -Itests/bsp_stubs -Icomponents/bsp/include \
+        tests/test_bsp_motion.c components/bsp/src/bsp_motion.c \
+        -o "${test_dir}/test_bsp_motion"
+    "${test_dir}/test_bsp_motion"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
         -Itests/bsp_stubs -Icomponents/bsp/include \
         tests/test_bsp_button.c -o "${test_dir}/test_bsp_button"
@@ -56,6 +136,7 @@ run_static_checks() {
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
         -Itests/bsp_stubs -Icomponents/bsp/include \
         tests/test_bsp_lvgl_init.c components/bsp/src/bsp_display_rounding.c \
+        components/bsp/src/bsp_display_capture.c \
         -o "${test_dir}/test_bsp_lvgl_init"
     "${test_dir}/test_bsp_lvgl_init"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
@@ -63,20 +144,33 @@ run_static_checks() {
         tests/test_bsp_audio_recovery.c components/bsp/src/bsp_es8311_sleep_check.c \
         -o "${test_dir}/test_bsp_audio_recovery"
     "${test_dir}/test_bsp_audio_recovery"
-    for demo in audio low_power ble wifi; do
-        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
-            -ffunction-sections -fdata-sections -Itests/demo_stubs -Imain \
-            "tests/test_demo_${demo}_runtime.c" -Wl,--gc-sections \
-            -o "${test_dir}/test_demo_${demo}_runtime"
-        "${test_dir}/test_demo_${demo}_runtime"
-    done
-    PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
+    if [[ "${demo_present}" == 1 ]]; then
+        for demo in audio low_power ble wifi; do
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+                -ffunction-sections -fdata-sections -Itests/demo_stubs -Imain \
+                "tests/test_demo_${demo}_runtime.c" "${dead_strip_flag}" \
+                -o "${test_dir}/test_demo_${demo}_runtime"
+            "${test_dir}/test_demo_${demo}_runtime"
+        done
+    fi
+    PYTHONDONTWRITEBYTECODE=1 python3 tests/test_battery_profile.py
+    if [[ "${demo_present}" == 1 ]]; then
+        PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
+        PYTHONDONTWRITEBYTECODE=1 python3 tests/test_key_wake_contract.py
+    fi
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_check_repo.py
+    PYTHONDONTWRITEBYTECODE=1 python3 tests/test_check_glyphs.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_verify_firmware.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_archive_firmware.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_install_passport_skills.py
     rm -rf "${test_dir}"
     echo "Host tests: PASS"
+    if [[ "${demo_present}" != 1 ]]; then
+        echo "Baseline demo tests: SKIPPED (main/demo.h is absent; report them as not run)"
+    fi
+    if [[ "${actionlint_skipped}" == 1 ]]; then
+        echo "Static checks: PASS with actionlint SKIPPED (report it as not run)"
+    fi
 }
 
 run_firmware_checks() (
@@ -90,7 +184,7 @@ run_firmware_checks() (
     validation_build_dir="$(mktemp -d /tmp/ai-passport-firmware.XXXXXX)"
     trap 'case "${validation_build_dir}" in /tmp/ai-passport-firmware.*) rm -rf -- "${validation_build_dir}" ;; esac' EXIT
 
-    SDKCONFIG_DEFAULTS="${repo_root}/sdkconfig.defaults;${repo_root}/sdkconfig.defaults.ppt-controller" \
+    SDKCONFIG_DEFAULTS="${repo_root}/sdkconfig.defaults" \
         idf.py -B "${validation_build_dir}" \
         -D "SDKCONFIG=${validation_build_dir}/sdkconfig" build
     idf.py -B "${validation_build_dir}" merge-bin \
@@ -116,6 +210,9 @@ case "${mode}" in
         ;;
     --firmware)
         run_firmware_checks
+        ;;
+    -h|--help)
+        usage
         ;;
     *)
         usage
