@@ -104,10 +104,15 @@ run_static_checks() {
         tests/test_ppt_timer.c main/ppt_timer.c \
         -o "${test_dir}/test_ppt_timer"
     "${test_dir}/test_ppt_timer"
-    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Itests/demo_stubs -Imain \
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
         tests/test_ui_fui_ppt_layout.c main/ui_fui_ppt.c \
         -o "${test_dir}/test_ui_fui_ppt_layout"
     "${test_dir}/test_ui_fui_ppt_layout"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_app_ppt_state.c main/app_ppt_state.c main/ppt_timer.c \
+        main/ui_fui_ppt.c \
+        -o "${test_dir}/test_app_ppt_state"
+    "${test_dir}/test_app_ppt_state"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"
