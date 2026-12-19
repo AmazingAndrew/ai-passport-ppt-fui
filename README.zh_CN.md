@@ -8,8 +8,25 @@
 BLE HID 演示遥控器。设备以标准蓝牙键盘 `PPT-Remote` 广播，电脑端无需接收器、适配器
 或安装软件，只需在系统蓝牙设置里配对一次。
 
-界面是一套为 240 × 320 屏幕设计的暗色 FUI 面板：顶部状态栏、带计时器的翻页控制区、
-带信号质量的主机链路区，以及一行始终提示「下一次按键会做什么」的底部提示。
+![PassportSim 截取的 PPT 控制器界面：NO PAIR、PAIRING、HOLD DOWN](assets/images/readme-ppt-controller-screens.png)
+
+*模拟器界面，从左到右依次为：`NO PAIR`（空闲）、`PAIRING`（正在以 `PPT-Remote`
+广播）、`HOLD DOWN`（解绑组合已预备）。计时器、状态标签与底部提示会随当前阶段变化。*
+
+## 界面
+
+240 × 320 屏幕是一套暗色 FUI 面板，所有信息集中在一屏：
+
+- **顶部栏** — 蓝牙图标（主机连接前为暗色）、`PPT CTRL` 标题、电量百分比与五段
+  电量条（无电量读数时隐藏）。正下方的 2 px 横线是链路指示条：无链路时为空，
+  广播配对时为三分之一宽并随配对相位闪烁，连接后按 `WEAK` / `MEDIUM` / `STRONG`
+  分别显示三分之一 / 三分之二 / 整条宽度的红 / 琥珀 / 青色填充。
+- **翻页面板** — 左右箭头之间是运行中的计时器，下方一行动作文字反馈最近一次按键
+  （`STANDBY`、`PREV`、`NEXT`、`START SHOW`、`SEARCHING` 等），再下方是状态标签。
+- **链路面板** — 单行：左侧是主机链路文字，右侧是 `SIGNAL` 及
+  `STRONG` / `MEDIUM` / `WEAK` 强度文字，基于最近一次 RSSI 采样，采样限速为每 1.5 s
+  一次。
+- **底部提示栏** — 一行文字，始终提示下一步最有用的操作。
 
 ## 按键
 
@@ -45,24 +62,34 @@ BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因�
 | 状态标签 | 颜色 | 含义 |
 | --- | --- | --- |
 | `NO PAIR` | 灰色 | 空闲、未广播；按 `OK` 开始配对 |
-| `PAIRING` | 品红 | 正在以 `PPT-Remote` 广播；在主机连接前链路行按 LVGL 500 ms 相位闪烁 |
+| `PAIRING` | 橙红色 | 正在以 `PPT-Remote` 广播；在主机连接前链路行按 LVGL 500 ms 相位闪烁 |
 | `READY` | 青色 | 主机已连接；方向键与 `OK` 可用 |
 | `LIVE` | 绿色 | 主机已连接且翻页计时器运行中 |
 | `HOLD DOWN` | 琥珀色 | 已预备解绑组合——3 s 内长按 `DOWN` 执行解绑 |
 | `RESET` | 红色 | 正在删除绑定记录；设备随后重启 |
 | `BLE ERROR` | 红色 | 蓝牙协议栈初始化失败；只能断电重启恢复 |
 
-顶部栏依次是蓝牙图标（主机连接前为暗色）、`PPT CTRL` 标题、电量百分比与五段电量条
-（无电量读数时隐藏）。链路区为单行：左侧是主机链路文字，右侧是 `SIGNAL` 及
-`STRONG` / `MEDIUM` / `WEAK` 强度文字，基于最近一次 RSSI 采样，采样限速为每 1.5 s 一次。
-顶栏正下方的 2 px 横线是同一链路的图形化指示条：无链路时为空，广播配对时为三分之一
-宽并随配对相位闪烁，连接后按 `WEAK` / `MEDIUM` / `STRONG` 分别显示三分之一 / 三分之二 /
-整条宽度的红 / 琥珀 / 青色填充。
-
 首次配对成功后，链路断开（包括重启后）设备会自动重新广播，主机可在蓝牙列表中直接
 重连，无需再次按 `OK`。要配对新的主机，请先执行解绑组合。
 
 ## 构建与烧录
+
+### 预编译固件
+
+每次推送版本标签，GitHub Actions 会运行仓库检查、构建 ESP32-C3 镜像，并把合并后的
+`FoloToy-AI-Passport-full.bin` 发布到
+[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+（见 [`.github/workflows/build-firmware.yml`](.github/workflows/build-firmware.yml)）。
+将它烧录到偏移 `0x0`：
+
+```bash
+esptool.py --chip esp32c3 write_flash 0x0 FoloToy-AI-Passport-full.bin
+```
+
+烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
+[固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
+
+### 从源码构建
 
 环境要求与上游基线相同：ESP-IDF **v5.5.3**（ESP32-C3）。参见
 [环境搭建](docs/development/engineering/environment-setup.zh_CN.md) 与
@@ -75,14 +102,11 @@ idf.py build                     # 激活 ESP-IDF 之后
 
 `tools/validate.sh --all` 会在 `build/firmware/<hash>/FoloToy-AI-Passport-full.bin`
 （同时归档到固件调试包）生成合并镜像，项目构建也会输出
-`build/FoloToy-AI-Passport-full.bin`。将合并镜像烧录到偏移 `0x0`：
+`build/FoloToy-AI-Passport-full.bin`。
 
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 ```
-
-烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
-[固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
 
 ## 测试
 
@@ -90,6 +114,9 @@ esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 - `tests/test_ui_fui_ppt_layout.c` — 240 × 320 下的布局几何、不重叠约束，以及颜色与动作文字映射。
 - `tests/test_app_ppt_state.c` — 基于假时钟的完整应用状态机：配对、链路切换、方向键/OK
   反馈、翻页计时器、解绑组合窗口、BLE 失败锁存、电量/RSSI 钳位与断连处理。
+
+静态检查通过 [`.github/workflows/static-checks.yml`](.github/workflows/static-checks.yml)
+在 Pull Request 和推送到 `main` 时运行；标签推送则运行上述固件构建与发布流程。
 
 固件行为也在 PassportSim 中验证过（启动、`OK` 配对并用真实广播扫描看到
 `PPT-Remote`、解绑预备、空闲/PAIRING/HOLD DOWN 界面）。模拟器的脚本化 BLE central

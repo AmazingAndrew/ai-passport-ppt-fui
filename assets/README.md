@@ -31,6 +31,7 @@ Store reusable source images and generated display assets in `images/`.
 | [`images/readme-hardware-specs.png`](images/readme-hardware-specs.png) | 2172 × 724, PNG RGBA | Optional technical infographic retained as a reference asset; it is no longer used as the homepage hero. Generated for this repository with the built-in image generation tool on 2026-09-17; the six labels and values were checked against the documented hardware contract. |
 | [`images/logo-wordmark.png`](images/logo-wordmark.png) | 1648 × 336, PNG RGBA | Transparent black wordmark extracted from the repository's original `images/logo.png`; embedded in both project README files for light backgrounds. |
 | [`images/logo-wordmark-dark.png`](images/logo-wordmark-dark.png) | 1648 × 336, PNG RGBA | White version of the extracted wordmark, used by the README `<picture>` element when GitHub is in dark mode. |
+| [`images/readme-ppt-controller-screens.png`](images/readme-ppt-controller-screens.png) | 790 × 354, PNG RGB | Three native 240 × 320 PassportSim captures (`NO PAIR`, `PAIRING`, `HOLD DOWN`) from the v0.2.4-fui firmware, each with a 1 px `#262A30` border and 16 px `#04070B` gutters; embedded in both root README files. Captured on 2026-12-19 with `passportsim screenshot glass` and composed with ImageMagick `convert`; no credentials or personal data. |
 
 - Use descriptive names and document dimensions, pixel format, conversion steps, and destination.
 - Prefer formats suitable for the 240 × 320 RGB565 display and account for Flash and internal RAM.

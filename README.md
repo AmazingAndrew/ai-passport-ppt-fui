@@ -6,13 +6,32 @@
 
 A BLE HID presentation remote for **FoloToy AI Passport** (ESP32-C3, 8 MB Flash,
 240 × 320 display, three buttons). The device advertises as a standard Bluetooth
-keyboard named `PPT-Remote`, so no receiver, dongle, or app is required on the
-host — just pair it once from the operating system's Bluetooth settings.
+keyboard named `PPT-Remote`, so no receiver, dongle, or host app is required —
+pair it once from the operating system's Bluetooth settings.
 
-The interface is a dark FUI (fictional user interface) deck built for the
-240 × 320 panel: a status bar, a slide-control block with the running timer,
-a host-link block with signal quality, and a single-line hint that always tells
-you what the next press will do.
+![PassportSim captures of the PPT controller in its NO PAIR, PAIRING and HOLD DOWN states](assets/images/readme-ppt-controller-screens.png)
+
+*Simulated screens, left to right: `NO PAIR` (idle), `PAIRING` (advertising as
+`PPT-Remote`), `HOLD DOWN` (bond-reset combo armed). The timer, state chip and
+hint bar all reflect the current phase at a glance.*
+
+## Interface
+
+The 240 × 320 panel shows a dark FUI deck built around one screen:
+
+- **Top bar** — Bluetooth glyph (dimmed until a host is connected), the
+  `PPT CTRL` title, and the battery percentage with a five-segment gauge
+  (hidden when no reading is available). The 2 px strip directly underneath is
+  the link gauge: empty with no link, one-third blinking during pairing, and
+  one-third / two-thirds / full width in red / amber / teal for
+  `WEAK` / `MEDIUM` / `STRONG`.
+- **Slide panel** — the running timer between the previous/next arrows, a
+  one-line action readout for the last key (`STANDBY`, `PREV`, `NEXT`,
+  `START SHOW`, `SEARCHING`, …), and the state chip.
+- **Link panel** — one row: the host link word on the left and `SIGNAL` with
+  its `STRONG` / `MEDIUM` / `WEAK` word on the right, derived from the last
+  RSSI sample and throttled to one read every 1.5 s.
+- **Hint bar** — a single line that always states the next useful action.
 
 ## Controls
 
@@ -53,22 +72,12 @@ use the arrow keys on the device to drive the show.
 | State chip | Colour | Meaning |
 | --- | --- | --- |
 | `NO PAIR` | muted grey | Idle, not advertising; press `OK` to pair |
-| `PAIRING` | magenta | Advertising as `PPT-Remote`; the link row blinks at the 500 ms LVGL phase until a host connects |
+| `PAIRING` | orange-red | Advertising as `PPT-Remote`; the link row blinks at the 500 ms LVGL phase until a host connects |
 | `READY` | teal | Host connected; arrows and `OK` are live |
 | `LIVE` | green | Host connected and the slide timer is running |
 | `HOLD DOWN` | amber | Reset combo armed — hold `DOWN` within 3 s to reset the bond |
 | `RESET` | red | Bond records being erased; the device restarts |
 | `BLE ERROR` | red | Bluetooth stack failed to initialize; only a power restart recovers it |
-
-The top bar shows a Bluetooth glyph (dimmed until a host is connected), the
-`PPT CTRL` title, and the battery percentage with a five-segment gauge (hidden
-when the battery reading is unavailable). The link strip is one row: the host
-link word on the left and `SIGNAL` with its `STRONG` / `MEDIUM` / `WEAK` word
-on the right, derived from the last RSSI sample and throttled to one read
-every 1.5 s. The 2 px strip directly under the top bar is the same link gauge
-in graph form: empty while there is no link, one third blinking magenta while
-advertising, and one third / two thirds / full width in red / amber / teal
-for `WEAK` / `MEDIUM` / `STRONG`.
 
 After the first successful pairing the device re-advertises whenever the link
 drops (including after a reboot), so the host can reconnect from its Bluetooth
@@ -76,6 +85,24 @@ list without pressing `OK` again. To pair with a new host, use the bond-reset
 combo first.
 
 ## Build and flash
+
+### Prebuilt firmware
+
+Every version tag triggers GitHub Actions to run the repository checks, build
+the ESP32-C3 image, and publish the merged binary as
+`FoloToy-AI-Passport-full.bin` on the
+[latest release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+(see [`.github/workflows/build-firmware.yml`](.github/workflows/build-firmware.yml)).
+Flash it at offset `0x0`:
+
+```bash
+esptool.py --chip esp32c3 write_flash 0x0 FoloToy-AI-Passport-full.bin
+```
+
+Flashing this image replaces the stock firmware and may reset stored data; see
+[Firmware layout](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
+
+### Build from source
 
 Requirements are the same as the upstream baseline: ESP-IDF **v5.5.3** for
 ESP32-C3. See [Environment setup](docs/development/engineering/environment-setup.md)
@@ -89,14 +116,11 @@ idf.py build                     # once ESP-IDF is active
 `tools/validate.sh --all` produces the merged image at
 `build/firmware/<hash>/FoloToy-AI-Passport-full.bin` (also exported through the
 firmware debug archive) and the project build writes
-`build/FoloToy-AI-Passport-full.bin`. Flash the merged image at offset `0x0`:
+`build/FoloToy-AI-Passport-full.bin`.
 
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 ```
-
-Flashing this image replaces the stock firmware and may reset stored data; see
-[Firmware layout](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
 
 ## Tests
 
@@ -106,6 +130,10 @@ Flashing this image replaces the stock firmware and may reset stored data; see
 - `tests/test_app_ppt_state.c` — the whole application state machine on a fake
   clock: pairing, link transitions, arrow/OK feedback, slide timer, reset combo
   window, BLE failure latch, battery/RSSI clamping, and disconnect handling.
+
+Static checks run through [`.github/workflows/static-checks.yml`](.github/workflows/static-checks.yml)
+on pull requests and pushes to `main`; tag pushes run the firmware build and
+release workflow above.
 
 Firmware behaviour was also exercised in PassportSim (boot, `OK` pairing with a
 real advertising scan for `PPT-Remote`, reset-combo arm, idle/PAIRING/HOLD DOWN
@@ -124,4 +152,5 @@ is still required.
 - Slide timing lives on the device only and resets every time a show is exited;
   closing the show with `OK` hold is the intended way to reset it.
 - The three-button start sequence and the `SIG` quality thresholds
-  (`-55` / `-75` dBm; weaker than `-75` is `WEAK`, outside `-100..-1` is `--`) are fixed in firmware; there is no settings menu.
+  (`-55` / `-75` dBm; weaker than `-75` is `WEAK`, outside `-100..-1` is `--`) are
+  fixed in firmware; there is no settings menu.
