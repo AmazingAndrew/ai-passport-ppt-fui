@@ -1,0 +1,127 @@
+<p align="right">
+  <a href="README.zh_CN.md">简体中文</a> · <strong>English</strong>
+</p>
+
+# PPT Controller — FUI Edition
+
+A BLE HID presentation remote for **FoloToy AI Passport** (ESP32-C3, 8 MB Flash,
+240 × 320 display, three buttons). The device advertises as a standard Bluetooth
+keyboard named `PPT-Remote`, so no receiver, dongle, or app is required on the
+host — just pair it once from the operating system's Bluetooth settings.
+
+The interface is a dark FUI (fictional user interface) deck built for the
+240 × 320 panel: a status bar, a slide-control block with the running timer,
+a host-link block with signal quality, and a single-line hint that always tells
+you what the next press will do.
+
+## Controls
+
+| Button | Press | Sends | Notes |
+| --- | --- | --- | --- |
+| `UP` | click | `Left Arrow` | Previous slide; the left arrow flashes for 800 ms |
+| `DOWN` | click | `Right Arrow` | Next slide; the right arrow flashes for 800 ms |
+| `OK` | click | Start-slideshow sequence | Starts the slide timer if it is not running; pressing it again leaves the timer running |
+| `OK` | hold | `Escape` | Exit slideshow; stops and resets the timer |
+| `UP` | hold | — | Arms the bond-reset combo for 3 s (state chip shows `HOLD DOWN`) |
+| `DOWN` | hold | — | Only within an armed window: erases BLE bonding records and restarts the device |
+
+While no host is connected, `UP` and `DOWN` clicks do not send anything; the
+bottom hint points you at `OK` to start pairing. A quick double tap counts as
+two clicks (the button driver reports merged double-click events, which the
+firmware treats as a normal click).
+
+If pairing fails or is cancelled, the device drops the half-open link and goes
+back to advertising instead of waiting for a power cycle.
+
+### Start-slideshow sequence
+
+There is no way to ask a BLE keyboard host which operating system or
+presentation app it runs, so `OK` click plays a three-combination sequence with
+a short gap between combinations:
+
+1. `F5` — Windows PowerPoint, WPS, LibreOffice Impress
+2. `Cmd + Shift + Return` — macOS PowerPoint
+3. `Cmd + Option + P` — macOS Keynote
+
+Each host reacts to at most one of them; the others are unbound shortcuts there.
+This is the same sequence the original gesture-wand remote uses. If your host
+app assigns one of these combinations to something else, remap it in the app or
+use the arrow keys on the device to drive the show.
+
+### Screen states
+
+| State chip | Colour | Meaning |
+| --- | --- | --- |
+| `NO PAIR` | muted grey | Idle, not advertising; press `OK` to pair |
+| `PAIRING` | magenta | Advertising as `PPT-Remote`; the link row blinks at the 500 ms LVGL phase until a host connects |
+| `READY` | teal | Host connected; arrows and `OK` are live |
+| `LIVE` | green | Host connected and the slide timer is running |
+| `HOLD DOWN` | amber | Reset combo armed — hold `DOWN` within 3 s to reset the bond |
+| `RESET` | red | Bond records being erased; the device restarts |
+| `BLE ERROR` | red | Bluetooth stack failed to initialize; only a power restart recovers it |
+
+The top bar shows a Bluetooth glyph (dimmed until a host is connected), the
+`PPT CTRL` title, and the battery percentage with a five-segment gauge (hidden
+when the battery reading is unavailable). The link strip is one row: the host
+link word on the left and `SIGNAL` with its `STRONG` / `MEDIUM` / `WEAK` word
+on the right, derived from the last RSSI sample and throttled to one read
+every 1.5 s. The 2 px strip directly under the top bar is the same link gauge
+in graph form: empty while there is no link, one third blinking magenta while
+advertising, and one third / two thirds / full width in red / amber / teal
+for `WEAK` / `MEDIUM` / `STRONG`.
+
+After the first successful pairing the device re-advertises whenever the link
+drops (including after a reboot), so the host can reconnect from its Bluetooth
+list without pressing `OK` again. To pair with a new host, use the bond-reset
+combo first.
+
+## Build and flash
+
+Requirements are the same as the upstream baseline: ESP-IDF **v5.5.3** for
+ESP32-C3. See [Environment setup](docs/development/engineering/environment-setup.md)
+and [Build and test](docs/development/engineering/build-and-test.md).
+
+```bash
+./tools/validate.sh --all        # host tests, repo checks, firmware build
+idf.py build                     # once ESP-IDF is active
+```
+
+`tools/validate.sh --all` produces the merged image at
+`build/firmware/<hash>/FoloToy-AI-Passport-full.bin` (also exported through the
+firmware debug archive) and the project build writes
+`build/FoloToy-AI-Passport-full.bin`. Flash the merged image at offset `0x0`:
+
+```bash
+esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
+```
+
+Flashing this image replaces the stock firmware and may reset stored data; see
+[Firmware layout](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
+
+## Tests
+
+- `tests/test_ppt_timer.c` — timer arithmetic, formatting, and rollover.
+- `tests/test_ui_fui_ppt_layout.c` — layout geometry, no-overlap invariants at
+  240 × 320, and colour/action text mapping.
+- `tests/test_app_ppt_state.c` — the whole application state machine on a fake
+  clock: pairing, link transitions, arrow/OK feedback, slide timer, reset combo
+  window, BLE failure latch, battery/RSSI clamping, and disconnect handling.
+
+Firmware behaviour was also exercised in PassportSim (boot, `OK` pairing with a
+real advertising scan for `PPT-Remote`, reset-combo arm, idle/PAIRING/HOLD DOWN
+screens). The simulator's scripted BLE central does not complete SMP bonding, so
+`READY`, `LIVE` and `CONNECTED` rendering was verified by the host layout and
+state tests rather than in the simulator; on-device acceptance with a real host
+is still required.
+
+## Notes and limitations
+
+- `PPT-Remote` is a BLE HID keyboard. iPadOS and desktop systems accept HID
+  keyboards over BLE; stock iOS and Android phones do not, so they are out of
+  scope.
+- Battery percentage comes from the CW2017 fuel gauge and is approximate; the
+  gauge is hidden while no reading is available.
+- Slide timing lives on the device only and resets every time a show is exited;
+  closing the show with `OK` hold is the intended way to reset it.
+- The three-button start sequence and the `SIG` quality thresholds
+  (`-55` / `-75` dBm; weaker than `-75` is `WEAK`, outside `-100..-1` is `--`) are fixed in firmware; there is no settings menu.

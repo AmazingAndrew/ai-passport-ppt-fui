@@ -9,12 +9,14 @@
 - **字体来源:** <https://github.com/isaozler/kode-mono>
 - **许可证:** SIL Open Font License 1.1(完整文本随 `OFL.txt` 一起分发)
 
-固件将可打印 ASCII 区间(`0x20-0x7E`)嵌入到 UI 字体家族所用的 5 个字号:
+固件将可打印 ASCII 区间(`0x20-0x7E`)嵌入到 FUI 字体家族所用的 6 个字号:
 
-- Regular 11 — 元数据
+- Regular 11 — 说明与元数据
 - Regular 13 — 正文
 - Bold 13 — 紧凑强调
 - Bold 15 — 区块标题
-- Bold 21 — 主状态
+- Bold 21 — 主动作词
+- Bold 32 — 翻页计时器
 
-生成产物使用 LVGL 格式、4-bpp 抗锯齿、强小屏自动 hinting;因 Kode Mono 为等宽字体,不使用字距调整。源 TTF 的 SHA-256 见英文版。
+生成产物使用 LVGL 格式、4-bpp 抗锯齿、强小屏自动 hinting;因 Kode Mono 为等宽字体,
+不使用字距调整。生成命令与源 TTF 的 SHA-256 见英文版。

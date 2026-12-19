@@ -1,0 +1,106 @@
+<p align="right">
+  <strong>简体中文</strong> · <a href="README.md">English</a>
+</p>
+
+# PPT 控制器 — FUI 版
+
+面向 **FoloToy AI Passport**（ESP32-C3、8 MB Flash、240 × 320 屏幕、三颗按键）的
+BLE HID 演示遥控器。设备以标准蓝牙键盘 `PPT-Remote` 广播，电脑端无需接收器、适配器
+或安装软件，只需在系统蓝牙设置里配对一次。
+
+界面是一套为 240 × 320 屏幕设计的暗色 FUI 面板：顶部状态栏、带计时器的翻页控制区、
+带信号质量的主机链路区，以及一行始终提示「下一次按键会做什么」的底部提示。
+
+## 按键
+
+| 按键 | 动作 | 发送 | 说明 |
+| --- | --- | --- | --- |
+| `UP` | 短按 | `Left Arrow` | 上一页；左箭头闪烁 800 ms |
+| `DOWN` | 短按 | `Right Arrow` | 下一页；右箭头闪烁 800 ms |
+| `OK` | 短按 | 开始放映快捷键序列 | 计时器未运行时启动它；再次短按不会重置计时器 |
+| `OK` | 长按 | `Escape` | 退出放映；停止并归零计时器 |
+| `UP` | 长按 | — | 预备解绑组合，3 s 内有效（状态标签显示 `HOLD DOWN`） |
+| `DOWN` | 长按 | — | 仅在预备窗口内：删除 BLE 绑定记录并重启设备 |
+
+未连接主机时，`UP` / `DOWN` 短按不会发送任何按键；底部提示会引导用 `OK` 开始配对。快速
+连点两下按两次单击处理（按键驱动会合并为双击事件，固件按普通单击接受）。
+
+若配对失败或被取消，设备会断开半开链路并重新广播，无需断电重启。
+
+### 开始放映序列
+
+BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因此 `OK` 短按会依次发出三组
+快捷键，每组之间留出短暂间隔：
+
+1. `F5` — Windows PowerPoint、WPS、LibreOffice Impress
+2. `Cmd + Shift + Return` — macOS PowerPoint
+3. `Cmd + Option + P` — macOS Keynote
+
+各主机最多只响应其中一组，其余组合在对应平台上没有绑定。这与原 gesture-wand
+遥控器使用的序列一致。如果你的演示软件把其中某个组合用作别的功能，请在软件中改键，
+或直接用设备上的方向键控制放映。
+
+### 屏幕状态
+
+| 状态标签 | 颜色 | 含义 |
+| --- | --- | --- |
+| `NO PAIR` | 灰色 | 空闲、未广播；按 `OK` 开始配对 |
+| `PAIRING` | 品红 | 正在以 `PPT-Remote` 广播；在主机连接前链路行按 LVGL 500 ms 相位闪烁 |
+| `READY` | 青色 | 主机已连接；方向键与 `OK` 可用 |
+| `LIVE` | 绿色 | 主机已连接且翻页计时器运行中 |
+| `HOLD DOWN` | 琥珀色 | 已预备解绑组合——3 s 内长按 `DOWN` 执行解绑 |
+| `RESET` | 红色 | 正在删除绑定记录；设备随后重启 |
+| `BLE ERROR` | 红色 | 蓝牙协议栈初始化失败；只能断电重启恢复 |
+
+顶部栏依次是蓝牙图标（主机连接前为暗色）、`PPT CTRL` 标题、电量百分比与五段电量条
+（无电量读数时隐藏）。链路区为单行：左侧是主机链路文字，右侧是 `SIGNAL` 及
+`STRONG` / `MEDIUM` / `WEAK` 强度文字，基于最近一次 RSSI 采样，采样限速为每 1.5 s 一次。
+顶栏正下方的 2 px 横线是同一链路的图形化指示条：无链路时为空，广播配对时为三分之一
+宽并随配对相位闪烁，连接后按 `WEAK` / `MEDIUM` / `STRONG` 分别显示三分之一 / 三分之二 /
+整条宽度的红 / 琥珀 / 青色填充。
+
+首次配对成功后，链路断开（包括重启后）设备会自动重新广播，主机可在蓝牙列表中直接
+重连，无需再次按 `OK`。要配对新的主机，请先执行解绑组合。
+
+## 构建与烧录
+
+环境要求与上游基线相同：ESP-IDF **v5.5.3**（ESP32-C3）。参见
+[环境搭建](docs/development/engineering/environment-setup.zh_CN.md) 与
+[构建与测试](docs/development/engineering/build-and-test.zh_CN.md)。
+
+```bash
+./tools/validate.sh --all        # 主机测试、仓库检查、固件构建
+idf.py build                     # 激活 ESP-IDF 之后
+```
+
+`tools/validate.sh --all` 会在 `build/firmware/<hash>/FoloToy-AI-Passport-full.bin`
+（同时归档到固件调试包）生成合并镜像，项目构建也会输出
+`build/FoloToy-AI-Passport-full.bin`。将合并镜像烧录到偏移 `0x0`：
+
+```bash
+esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
+```
+
+烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
+[固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
+
+## 测试
+
+- `tests/test_ppt_timer.c` — 计时器运算、格式化与进位。
+- `tests/test_ui_fui_ppt_layout.c` — 240 × 320 下的布局几何、不重叠约束，以及颜色与动作文字映射。
+- `tests/test_app_ppt_state.c` — 基于假时钟的完整应用状态机：配对、链路切换、方向键/OK
+  反馈、翻页计时器、解绑组合窗口、BLE 失败锁存、电量/RSSI 钳位与断连处理。
+
+固件行为也在 PassportSim 中验证过（启动、`OK` 配对并用真实广播扫描看到
+`PPT-Remote`、解绑预备、空闲/PAIRING/HOLD DOWN 界面）。模拟器的脚本化 BLE central
+无法完成 SMP 绑定，因此 `READY`、`LIVE`、`CONNECTED` 的渲染由主机侧布局与状态测试
+验证，而非模拟器截图；仍需在真机上用真实主机做验收。
+
+## 说明与限制
+
+- `PPT-Remote` 是 BLE HID 键盘。iPadOS 与桌面系统支持 BLE HID 键盘；原版 iOS 与
+  Android 手机不支持，因此不在范围内。
+- 电量百分比来自 CW2017 电量计，数值为近似值；读不到电量时电量条隐藏。
+- 翻页计时只保存在设备上，每次退出放映都会归零；`OK` 长按是预期的退出方式。
+- 三键开始放映序列与 `SIG` 质量阈值（`-55` / `-75` dBm；低于 `-75` 为 `WEAK`，超出 `-100..-1` 显示 `--`）固定在固件中，
+  没有设置菜单。

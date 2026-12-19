@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| Status | Draft for review |
+| Status | Implemented |
 | Date | 2026-09-28 |
 | Target | FoloToy AI Passport (ESP32-C3, 8 MB Flash, no PSRAM) |
 | Base | `FoloToy/ai-passport` @ `main` |
@@ -440,3 +440,53 @@ Kconfig option only selects which `app_main` body runs.
 
 None at this point. All design decisions have a rationale; nothing is left as
 TBD.
+
+## 14. Implementation notes (as shipped)
+
+The design above is implemented on `feature/ppt-controller-fui`; where the final
+code differs from the original text, the code and the notes below are
+authoritative:
+
+- **No Kconfig gate, no baseline demo.** The hardware-test demo (`main/demo*`,
+  `ui_pixel*`, `Kconfig.projbuild`, `sdkconfig.defaults.ppt-controller`) was
+  removed; `main.c` only starts the PPT application. The Bluedroid/HID settings
+  that used to live in the extra defaults file are merged into
+  `sdkconfig.defaults`, matching the upstream baseline layout after the merge
+  with `upstream/main` (`b2c65ce`).
+- **Pure state machine.** All application logic lives in
+  `main/app_ppt_state.{h,c}`: key handling, pairing/link transitions, transient
+  action feedback, slide timer, reset-combo window, BLE failure latch, and
+  battery/RSSI clamping. `app_ppt.c` only copies that state into the widgets.
+  `tests/test_app_ppt_state.c` covers it on a fake clock.
+- **Concurrency.** The button callback only enqueues events; an input task is
+  the sole writer of the state; the BLE HID worker sends keys from its own
+  queue, so no key handler blocks. LVGL writes happen only in the LVGL task,
+  and the `lv_timer_create` call runs under `bsp_lvgl_lock`.
+- **Reset combo.** `UP` hold arms the combo for 3 s (`HOLD DOWN`, amber chip,
+  hint `HOLD DOWN TO RESET BOND`); any other key or a host connecting cancels
+  the arm. `DOWN` hold inside the window deletes BLE bond records only and
+  restarts, falling back to an NVS erase only if a bond record remains.
+- **Link and error states.** The UI shows `NO PAIR`, `PAIRING`, `READY`,
+  `LIVE`, `HOLD DOWN`, `RESET`, and a persistent `BLE ERROR` state (red chip,
+  `OFFLINE` link row, `RESTART DEVICE` hint) when the Bluetooth stack fails to
+  initialise. The pairing transient ends as soon as a host connects.
+- **Typography and layout.** Six embedded sizes (Regular 11/13, Bold
+  13/15/21/32); the slide timer uses Bold 32 and the prev/next chevrons match
+  its line height. The top bar keeps only the `PPT CTRL` title (the old
+  subtitle ran past the battery separator and was removed); the numbered
+  section headers and panel dividers are gone and the link block is a single
+  row (dot + link word left, `SIGNAL` + quality word right). The strip under
+  the top bar is a link gauge instead of decoration: empty with no link, one
+  third in blinking magenta while advertising, and one third / two thirds /
+  full in red / amber / teal by quality once connected (pure
+  `ui_fui_ppt_accent_fill()` + state-render tests). Layout geometry,
+  no-overlap invariants and label pixel budgets (rounded-up advance bounds so
+  copy cannot overflow) are covered by `tests/test_ui_fui_ppt_layout.c`.
+- **BLE identity.** The HID serial number is derived from the device MAC.
+  A failed or cancelled pairing drops the half-open link and keeps the pairing
+  intent, so the HID disconnect event resumes advertising instead of leaving
+  the device in the unauthenticated `WAITING` state; RSSI sampling follows the
+  original `ble_hid.c`.
+- **Input event compatibility.** The button driver merges two quick taps into
+  `BSP_BTN_DOUBLE` without emitting `SINGLE_CLICK`; the firmware treats a
+  double click as a click so fast paging taps are not dropped.

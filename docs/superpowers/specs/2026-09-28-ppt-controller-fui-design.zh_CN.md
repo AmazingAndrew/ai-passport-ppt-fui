@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| 状态 | 草案,待评审 |
+| 状态 | 已实现 |
 | 日期 | 2026-09-28 |
 | 目标 | FoloToy AI Passport(ESP32-C3、8 MB Flash、无 PSRAM) |
 | 基线 | `FoloToy/ai-passport` 的 `main` |
@@ -392,3 +392,40 @@ ai-passport-base/
 ## 13. 开放问题
 
 无。设计决策均有理由,没有 TBD。
+
+## 14. 实现说明(已交付)
+
+上述设计已在 `feature/ppt-controller-fui` 实现;最终代码与原始设计文字不一致时,
+以代码和以下说明为准:
+
+- **移除 Kconfig 开关与基线 demo。** 硬件测试 demo(`main/demo*`、`ui_pixel*`、
+  `Kconfig.projbuild`、`sdkconfig.defaults.ppt-controller`)已删除,`main.c`
+  只启动 PPT 应用。原额外 defaults 文件里的 Bluedroid/HID 配置合并进
+  `sdkconfig.defaults`,与合并 `upstream/main`(`b2c65ce`)后的基线布局一致。
+- **纯逻辑状态机。** 全部应用逻辑位于 `main/app_ppt_state.{h,c}`:按键处理、
+  配对/链路转换、瞬态动作反馈、翻页计时器、解绑组合窗口、BLE 失败锁存与
+  电量/RSSI 钳位。`app_ppt.c` 只负责把状态渲染到控件。
+  `tests/test_app_ppt_state.c` 用假时钟覆盖这些逻辑。
+- **并发模型。** 按键回调只把事件入队;输入任务是状态的唯一写入者;BLE HID
+  worker 从自己的队列发送按键,按键处理不阻塞。LVGL 写入只发生在 LVGL 任务中,
+  `lv_timer_create` 在 `bsp_lvgl_lock` 内执行。
+- **解绑组合。** 长按 `UP` 预备 3 s(状态标签 `HOLD DOWN` 琥珀色,提示
+  `HOLD DOWN TO RESET BOND`);其它按键或主机连接会取消预备。窗口内长按
+  `DOWN` 只删除 BLE 绑定记录并重启,仅当仍有绑定残留时才退回擦除 NVS。
+- **链路与错误状态。** 界面提供 `NO PAIR`、`PAIRING`、`READY`、`LIVE`、
+  `HOLD DOWN`、`RESET`,以及蓝牙协议栈初始化失败时的持久 `BLE ERROR`
+  状态(红色标签、`OFFLINE` 链路行、`RESTART DEVICE` 提示)。主机一旦连接,
+  `PAIRING` 瞬态立即结束。
+- **排版与布局。** 嵌入 6 个字号(Regular 11/13、Bold 13/15/21/32);计时器
+  使用 Bold 32,左右箭头与其行高一致。顶栏只保留 `PPT CTRL` 标题(旧副标题
+  超出电量分隔线,已删除);主区与链路区去掉编号标题与分隔线,链路区压成单行
+  (左侧状态点+链路文字,右侧 `SIGNAL` + 强度词)。顶栏下横线由纯装饰改为链路指示条:
+  无链路为空、广播时三分之一品红并随配对闪烁、连接后按质量填三分之一/三分之二/整条
+  (红/琥珀/青),由 `ui_fui_ppt_accent_fill()` 纯函数与状态机测试覆盖。布局几何、不重叠约束与
+  标签像素预算(advance 取整上界,防文案溢出)由 `tests/test_ui_fui_ppt_layout.c`
+  覆盖。
+- **BLE 身份。** HID 序列号由设备 MAC 派生。配对/认证失败时主动断开半开链路
+  并保持配对意图,由 HID 断连事件恢复广播(避免停在未认证的 `WAITING` 状态);
+  RSSI 采样沿用原始 `ble_hid.c` 逻辑。
+- **输入事件兼容。** 按键驱动会把快速两连击合并为 `BSP_BTN_DOUBLE` 且不发
+  `SINGLE_CLICK`,固件把双击按单击处理,避免连点翻页被吞。

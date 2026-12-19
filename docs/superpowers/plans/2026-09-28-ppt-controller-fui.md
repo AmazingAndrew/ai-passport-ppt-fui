@@ -6,6 +6,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status:** implemented. This document is the original task-by-task plan and is
+> kept for history; it predates the merge with `upstream/main` (`b2c65ce`).
+> Where it differs from the shipped tree (for example the removed Kconfig gate and
+> baseline demo, the new `app_ppt_state` module, and the bond-reset combo), see
+> "Implementation notes (as shipped)" in the paired design spec.
+
 **Goal:** Build a BLE HID Keyboard PPT remote control application on FoloToy AI Passport with a FUI-styled interface, and ship it as a merged `build/FoloToy-AI-Passport-full.bin` flashable at `0x0`.
 
 **Architecture:** New application code lives under `main/` next to the demo files. The demo entry is gated by `CONFIG_APP_PPT_ENABLED` (default `y` on this branch). The application is composed of: a pure-logic slide timer (`ppt_timer`), a port of `YeatsLiao/ai-passport-ppt`'s BLE HID driver (`ble_hid`), a from-scratch FUI UI (`ui_fui_ppt`), and a thin glue layer (`app_ppt`) that wires BSP, BLE, timer, and UI together. BSP is reused unchanged. CI reuses all 4 existing workflows.
