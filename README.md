@@ -142,6 +142,13 @@ screens). The simulator's scripted BLE central does not complete SMP bonding, so
 state tests rather than in the simulator; on-device acceptance with a real host
 is still required.
 
+## Credits
+
+The FUI screen layout and interaction vocabulary are inspired by
+[folo-ai-passport-gesture-wand](https://github.com/HwzLoveDz/folo-ai-passport-gesture-wand),
+the original gesture-wand presentation remote for AI Passport. Thanks to its
+author for sharing the reference design.
+
 ## Notes and limitations
 
 - `PPT-Remote` is a BLE HID keyboard. iPadOS and desktop systems accept HID

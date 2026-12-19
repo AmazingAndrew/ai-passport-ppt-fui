@@ -123,6 +123,12 @@ esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 无法完成 SMP 绑定，因此 `READY`、`LIVE`、`CONNECTED` 的渲染由主机侧布局与状态测试
 验证，而非模拟器截图；仍需在真机上用真实主机做验收。
 
+## 致谢
+
+本项目的 FUI 界面布局与交互设计参考了
+[folo-ai-passport-gesture-wand](https://github.com/HwzLoveDz/folo-ai-passport-gesture-wand)，
+即 AI Passport 原版手势棒演示遥控器。感谢作者分享这一参考设计。
+
 ## 说明与限制
 
 - `PPT-Remote` 是 BLE HID 键盘。iPadOS 与桌面系统支持 BLE HID 键盘；原版 iOS 与
