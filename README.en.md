@@ -5,7 +5,7 @@
 # PPT Remote (FUI Style)
 
 <p align="center">
-  <img src="assets/images/readme-ppt-controller-cover-en.png" width="380" alt="PPT Remote (FUI Style) cover">
+  <img src="assets/images/readme-ppt-controller-hero-en.png" width="100%" alt="PPT Remote (FUI Style) working interface on AI Passport: READY connected and LIVE showing">
 </p>
 
 <p align="center">
@@ -15,75 +15,21 @@
   <img src="https://img.shields.io/badge/license-MIT-4B5563?style=for-the-badge" alt="MIT License">
 </p>
 
-> A dark FUI-style presentation remote for **FoloToy AI Passport**. The device
-> advertises as a standard Bluetooth keyboard named `PPT-Remote`, so your
-> computer needs no receiver, dongle, or host app — just pair it once from the
-> operating system's Bluetooth settings.
+> A dark FUI-style presentation remote for **FoloToy AI Passport**: it advertises as
+> a standard Bluetooth keyboard named `PPT-Remote`, so your computer needs no
+> receiver, dongle, or host app — pair it once and present.
 
-- **Nothing to install** — a standard BLE HID keyboard that pairs directly with
-  desktop systems and iPadOS.
-- **Status at a glance** — the top link bar shows connection and signal strength
-  in real time, with the timer, state chip, and next-step hint on one screen.
-- **Three buttons to present** — `UP` / `DOWN` flip slides, `OK` starts the show
-  and timer, and holding `OK` exits and resets the timer.
-- **Automatic reconnection** — after a link drop or reboot the device
-  re-advertises, so you can reconnect as soon as you are back at your computer.
+## Interface
 
-## Quick start
+![AI Passport hardware with the PPT Remote working interface: READY, LIVE (next slide), LIVE (previous slide)](assets/images/readme-ppt-controller-screens.png)
 
-1. **Flash the firmware** — download `FoloToy-AI-Passport-full.bin` from the
-   [latest release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
-   and flash it at offset `0x0` (see [Prebuilt firmware](#prebuilt-firmware)).
-2. **Pair** — power on and click `OK`; the screen enters `PAIRING`. Connect to
-   `PPT-Remote` in your computer's Bluetooth settings; the status changes to
-   `READY` once linked.
-3. **Present** — click `UP` / `DOWN` to flip slides, click `OK` to start the
-   slideshow and timer, and hold `OK` to exit the show and reset the timer.
+*AI Passport hardware and interface preview; the hardware appearance comes from
+PassportSim and matches the simulator. Left to right: `READY` (host connected),
+`LIVE` (timer running, `NEXT` after `DOWN`), and `LIVE` (timer running, `PREV`
+after `UP`).*
 
-## Controls
-
-| Button | Press | Sends | Notes |
-| --- | --- | --- | --- |
-| `UP` | click | `Left Arrow` | Previous slide; the left arrow flashes for 800 ms |
-| `DOWN` | click | `Right Arrow` | Next slide; the right arrow flashes for 800 ms |
-| `OK` | click | Start-slideshow sequence | Starts the slide timer if it is not running; pressing it again leaves the timer running |
-| `OK` | hold | `Escape` | Exit slideshow; stops and resets the timer |
-| `UP` | hold | — | Arms the bond-reset combo for 3 s (state chip shows `HOLD DOWN`) |
-| `DOWN` | hold | — | Only within an armed window: erases BLE bonding records and restarts the device |
-
-- While no host is connected, `UP` and `DOWN` clicks do not send anything; the
-  bottom hint points you at `OK` to start pairing.
-- A quick double tap counts as two clicks (the button driver reports merged
-  double-click events, which the firmware treats as a normal click).
-- If pairing fails or is cancelled, the device drops the half-open link and goes
-  back to advertising instead of waiting for a power cycle.
-- After the first successful pairing the device re-advertises whenever the link
-  drops (including after a reboot), so the host can reconnect from its Bluetooth
-  list without pressing `OK` again. To pair with a new host, hold `UP`, then
-  hold `DOWN` within 3 seconds to clear the pairing and restart.
-
-### Start-slideshow sequence
-
-There is no way to ask a BLE keyboard host which operating system or
-presentation app it runs, so `OK` click plays a three-combination sequence with
-a short gap between combinations:
-
-1. `F5` — Windows PowerPoint, WPS, LibreOffice Impress
-2. `Cmd + Shift + Return` — macOS PowerPoint
-3. `Cmd + Option + P` — macOS Keynote
-
-Each host reacts to at most one of them; the others are unbound shortcuts there.
-This is the same sequence the original gesture-wand remote uses. If your host
-app assigns one of these combinations to something else, remap it in the app or
-use the arrow keys on the device to drive the show.
-
-## Interface and states
-
-![PassportSim captures of the PPT controller in its NO PAIR, PAIRING and HOLD DOWN states](assets/images/readme-ppt-controller-screens.png)
-
-*Simulated screens, left to right: `NO PAIR` (idle), `PAIRING` (advertising as
-`PPT-Remote`), `HOLD DOWN` (bond-reset combo armed). The timer, state chip and
-hint bar all reflect the current phase at a glance.*
+<details>
+<summary>Screen regions and state chips</summary>
 
 The 240 × 320 panel shows a dark FUI deck built around one screen:
 
@@ -113,6 +59,65 @@ The 240 × 320 panel shows a dark FUI deck built around one screen:
 | `RESET` | red | Bond records being erased; the device restarts |
 | `BLE ERROR` | red | Bluetooth stack failed to initialize; only a power restart recovers it |
 
+</details>
+
+## Why it feels right
+
+- **Three buttons to present** — `UP` / `DOWN` flip slides, `OK` starts the show
+  and timer, and holding `OK` exits and resets the timer.
+- **Status at a glance** — link gauge, slide timer, state chip, and next-step hint
+  all live on one screen.
+- **Automatic reconnection** — after a link drop or reboot the device
+  re-advertises, so you can reconnect as soon as you are back at your computer.
+
+## Quick start
+
+1. **Flash the firmware** — download `FoloToy-AI-Passport-full.bin` from the
+   [latest release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+   and follow the [official AI Passport guide](https://ai-passport.folotoy.cn/guides/)
+   to connect the device and flash it.
+2. **Pair** — power on and click `OK`; the screen enters `PAIRING`. Connect to
+   `PPT-Remote` in your computer's Bluetooth settings; the status changes to
+   `READY` once linked.
+3. **Present** — click `UP` / `DOWN` to flip slides, click `OK` to start the
+   slideshow and timer, and hold `OK` to exit the show and reset the timer.
+
+## Controls
+
+| Button | Press | Sends | Notes |
+| --- | --- | --- | --- |
+| `UP` | click | `Left Arrow` | Previous slide; the left arrow flashes for 800 ms |
+| `DOWN` | click | `Right Arrow` | Next slide; the right arrow flashes for 800 ms |
+| `OK` | click | Start-slideshow sequence | Starts the slide timer if it is not running; pressing it again leaves the timer running |
+| `OK` | hold | `Escape` | Exit slideshow; stops and resets the timer |
+| `UP` | hold | — | Arms the bond-reset combo for 3 s (state chip shows `HOLD DOWN`) |
+| `DOWN` | hold | — | Only within an armed window: erases BLE bonding records and restarts the device |
+
+- While no host is connected, `UP` and `DOWN` clicks do not send anything; the
+  bottom hint points you at `OK` to start pairing.
+- A quick double tap counts as two clicks (the button driver reports merged
+  double-click events, which the firmware treats as a normal click).
+- If pairing fails or is cancelled, the device drops the half-open link and goes
+  back to advertising instead of waiting for a power cycle.
+- After the first successful pairing the device re-advertises whenever the link
+  drops (including after a reboot); to pair with a new host, hold `UP`, then hold
+  `DOWN` within 3 seconds to clear the pairing and restart.
+
+### Start-slideshow sequence
+
+There is no way to ask a BLE keyboard host which operating system or
+presentation app it runs, so `OK` click plays a three-combination sequence with
+a short gap between combinations:
+
+1. `F5` — Windows PowerPoint, WPS, LibreOffice Impress
+2. `Cmd + Shift + Return` — macOS PowerPoint
+3. `Cmd + Option + P` — macOS Keynote
+
+Each host reacts to at most one of them; the others are unbound shortcuts there.
+This is the same sequence the original gesture-wand remote uses. If your host
+app assigns one of these combinations to something else, remap it in the app or
+use the arrow keys on the device to drive the show.
+
 ## Build and test
 
 ### Prebuilt firmware
@@ -122,15 +127,26 @@ the ESP32-C3 image, and publish the merged binary as
 `FoloToy-AI-Passport-full.bin` on the
 [latest release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
 (see [`.github/workflows/build-firmware.yml`](.github/workflows/build-firmware.yml)).
-Flash it at offset `0x0`:
+
+For device connection and flashing instructions, follow the
+[official AI Passport guide](https://ai-passport.folotoy.cn/guides/): use its
+steps and official tooling with this project's `FoloToy-AI-Passport-full.bin`.
+
+> **Note**: flashing this image replaces the stock firmware and may reset
+> stored data; see
+> [Firmware layout](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
+
+<details>
+<summary>Command-line flash (optional)</summary>
+
+With a command-line tool such as `esptool`, this merged image is written at
+offset `0x0`:
 
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 FoloToy-AI-Passport-full.bin
 ```
 
-> **Note**: flashing this image replaces the stock firmware and may reset
-> stored data; see
-> [Firmware layout](docs/development/engineering/firmware-layout.md#flashing-and-stored-data).
+</details>
 
 ### Build from source
 
@@ -148,11 +164,16 @@ idf.py build                     # once ESP-IDF is active
 firmware debug archive) and the project build writes
 `build/FoloToy-AI-Passport-full.bin`.
 
+When flashing the resulting image, follow the
+[official AI Passport guide](https://ai-passport.folotoy.cn/guides/). With a
+command-line tool the image is written at offset `0x0`:
+
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 ```
 
-### Tests
+<details>
+<summary>Test details and simulator coverage</summary>
 
 - `tests/test_ppt_timer.c` — timer arithmetic, formatting, and rollover.
 - `tests/test_ui_fui_ppt_layout.c` — layout geometry, no-overlap invariants at
@@ -167,10 +188,14 @@ release workflow above.
 
 Firmware behaviour was also exercised in PassportSim (boot, `OK` pairing with a
 real advertising scan for `PPT-Remote`, reset-combo arm, idle/PAIRING/HOLD DOWN
-screens). The simulator's scripted BLE central does not complete SMP bonding, so
-`READY`, `LIVE` and `CONNECTED` rendering was verified by the host layout and
-state tests rather than in the simulator; on-device acceptance with a real host
-is still required.
+screens). The simulator's scripted BLE central does not complete SMP bonding;
+the `READY` / `LIVE` working-state captures above come from a screenshot-only
+build that keeps the real UI and state machine and only bypasses host
+authentication and HID indication I/O. They are interface previews, not an
+end-to-end host acceptance test; on-device acceptance with a real host is still
+required.
+
+</details>
 
 ## Compatibility and limitations
 

@@ -5,7 +5,7 @@
 # PPT 翻页笔（FUI 风格）
 
 <p align="center">
-  <img src="assets/images/readme-ppt-controller-cover-zh.png" width="380" alt="PPT翻页笔（FUI风格）封面">
+  <img src="assets/images/readme-ppt-controller-hero-zh.png" width="100%" alt="PPT翻页笔（FUI风格）在 AI Passport 上的工作界面示意：READY 已连接与 LIVE 放映中">
 </p>
 
 <p align="center">
@@ -15,60 +15,19 @@
   <img src="https://img.shields.io/badge/license-MIT-4B5563?style=for-the-badge" alt="MIT 许可">
 </p>
 
-> 面向 **FoloToy AI Passport** 的暗色 FUI 风格演示翻页笔。设备以标准蓝牙键盘
-> `PPT-Remote` 广播，电脑端无需接收器、适配器或宿主软件，在系统蓝牙设置里配对
-> 一次即可使用。
+> 面向 **FoloToy AI Passport** 的暗色 FUI 风格演示翻页笔：以标准蓝牙键盘
+> `PPT-Remote` 广播，无需接收器、适配器或宿主软件，配对一次即可使用。
 
-- **零安装** — 标准 BLE HID 键盘，支持 HID 键盘的桌面系统与 iPadOS 可直接配对使用。
-- **状态一屏可见** — 顶部链路指示条实时显示连接与信号强弱，计时器、状态标签和下一步提示都在同一屏。
-- **三键完成演示** — `UP` / `DOWN` 翻页，`OK` 开始放映并自动计时，长按 `OK` 退出并归零。
-- **断线自动回连** — 链路中断或设备重启后自动重新广播，走回电脑旁即可直接重连。
+## 界面
 
-## 快速开始
+![AI Passport 硬件外观与 PPT 翻页笔工作界面：READY、LIVE（下一页）、LIVE（上一页）](assets/images/readme-ppt-controller-screens.png)
 
-1. **烧录固件** — 从[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
-   下载 `FoloToy-AI-Passport-full.bin`，烧录到偏移 `0x0`（详见[预编译固件](#预编译固件)）。
-2. **配对** — 开机按一下 `OK`，屏幕进入 `PAIRING`；在电脑蓝牙设置里连接 `PPT-Remote`，
-   连上后状态变为 `READY`。
-3. **开始演示** — 单击 `UP` / `DOWN` 翻页，单击 `OK` 开始放映并启动计时，长按 `OK`
-   退出放映并归零计时。
+*AI Passport 外观与界面示意（硬件外观取自 PassportSim，与模拟器一致）。从左到右依次为：
+`READY`（已连接）、`LIVE`（放映计时中，按 `DOWN` 翻到下一页）、`LIVE`（放映计时中，
+按 `UP` 翻到上一页）。*
 
-## 按键与操作
-
-| 按键 | 动作 | 发送 | 说明 |
-| --- | --- | --- | --- |
-| `UP` | 短按 | `Left Arrow` | 上一页；左箭头闪烁 800 ms |
-| `DOWN` | 短按 | `Right Arrow` | 下一页；右箭头闪烁 800 ms |
-| `OK` | 短按 | 开始放映快捷键序列 | 计时器未运行时启动它；再次短按不会重置计时器 |
-| `OK` | 长按 | `Escape` | 退出放映；停止并归零计时器 |
-| `UP` | 长按 | — | 预备解绑组合，3 s 内有效（状态标签显示 `HOLD DOWN`） |
-| `DOWN` | 长按 | — | 仅在预备窗口内：删除 BLE 绑定记录并重启设备 |
-
-- 未连接主机时，`UP` / `DOWN` 短按不会发送任何按键；底部提示会引导用 `OK` 开始配对。
-- 快速连点两下按两次单击处理（按键驱动会合并为双击事件，固件按普通单击接受）。
-- 若配对失败或被取消，设备会断开半开链路并重新广播，无需断电重启。
-- 首次配对成功后，链路断开（包括重启后）设备会自动重新广播，主机可在蓝牙列表中直接
-  重连；要配对新的主机，请先长按 `UP`，再在 3 s 内长按 `DOWN` 清除配对并重启。
-
-### 开始放映序列
-
-BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因此 `OK` 短按会依次发出三组
-快捷键，每组之间留出短暂间隔：
-
-1. `F5` — Windows PowerPoint、WPS、LibreOffice Impress
-2. `Cmd + Shift + Return` — macOS PowerPoint
-3. `Cmd + Option + P` — macOS Keynote
-
-各主机最多只响应其中一组，其余组合在对应平台上没有绑定。这与原 gesture-wand
-遥控器使用的序列一致。如果你的演示软件把其中某个组合用作别的功能，请在软件中改键，
-或直接用设备上的方向键控制放映。
-
-## 界面与状态
-
-![PassportSim 截取的 PPT 控制器界面：NO PAIR、PAIRING、HOLD DOWN](assets/images/readme-ppt-controller-screens.png)
-
-*模拟器界面，从左到右依次为：`NO PAIR`（空闲）、`PAIRING`（正在以 `PPT-Remote`
-广播）、`HOLD DOWN`（解绑组合已预备）。计时器、状态标签与底部提示会随当前阶段变化。*
+<details>
+<summary>界面分区与状态标签说明</summary>
 
 240 × 320 屏幕是一套暗色 FUI 面板，所有信息集中在一屏：
 
@@ -95,6 +54,53 @@ BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因�
 | `RESET` | 红色 | 正在删除绑定记录；设备随后重启 |
 | `BLE ERROR` | 红色 | 蓝牙协议栈初始化失败；只能断电重启恢复 |
 
+</details>
+
+## 为什么顺手
+
+- **三键完成演示** — `UP` / `DOWN` 翻页，`OK` 开始放映并自动计时，长按 `OK` 退出并归零。
+- **状态一屏可见** — 顶部链路指示条、翻页计时、状态标签与下一步提示都在同一屏。
+- **断线自动回连** — 链路中断或设备重启后自动重新广播，走回电脑旁即可直接重连。
+
+## 快速开始
+
+1. **烧录固件** — 从[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+   下载 `FoloToy-AI-Passport-full.bin`，并按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/)
+   的步骤连接设备、完成刷写。
+2. **配对** — 开机按一下 `OK`，屏幕进入 `PAIRING`；在电脑蓝牙设置里连接 `PPT-Remote`，
+   连上后状态变为 `READY`。
+3. **演示** — 单击 `UP` / `DOWN` 翻页，单击 `OK` 开始放映并启动计时，长按 `OK` 退出并归零计时。
+
+## 按键与操作
+
+| 按键 | 动作 | 发送 | 说明 |
+| --- | --- | --- | --- |
+| `UP` | 短按 | `Left Arrow` | 上一页；左箭头闪烁 800 ms |
+| `DOWN` | 短按 | `Right Arrow` | 下一页；右箭头闪烁 800 ms |
+| `OK` | 短按 | 开始放映快捷键序列 | 计时器未运行时启动它；再次短按不会重置计时器 |
+| `OK` | 长按 | `Escape` | 退出放映；停止并归零计时器 |
+| `UP` | 长按 | — | 预备解绑组合，3 s 内有效（状态标签显示 `HOLD DOWN`） |
+| `DOWN` | 长按 | — | 仅在预备窗口内：删除 BLE 绑定记录并重启设备 |
+
+- 未连接主机时，`UP` / `DOWN` 短按不会发送任何按键；底部提示会引导用 `OK` 开始配对。
+- 快速连点两下按两次单击处理（按键驱动会合并为双击事件，固件按普通单击接受）。
+- 若配对失败或被取消，设备会断开半开链路并重新广播，无需断电重启。
+- 首次配对成功后，断线（包括重启后）会自动重新广播；要配对新的主机，先长按 `UP`，
+  再在 3 s 内长按 `DOWN` 清除配对并重启。
+
+### 开始放映序列
+
+BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因此 `OK` 短按会依次发出三组
+快捷键，每组之间留出短暂间隔：
+
+1. `F5` — Windows PowerPoint、WPS、LibreOffice Impress
+2. `Cmd + Shift + Return` — macOS PowerPoint
+3. `Cmd + Option + P` — macOS Keynote
+
+各主机最多只响应其中一组，其余组合在对应平台上没有绑定。这与原 gesture-wand
+遥控器使用的序列一致。如果你的演示软件把其中某个组合用作别的功能，请在软件中改键，
+或直接用设备上的方向键控制放映。
+
 ## 构建与测试
 
 ### 预编译固件
@@ -103,14 +109,23 @@ BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因�
 `FoloToy-AI-Passport-full.bin` 发布到
 [最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
 （见 [`.github/workflows/build-firmware.yml`](.github/workflows/build-firmware.yml)）。
-将它烧录到偏移 `0x0`：
+
+刷写方式请以 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/) 为准：
+按其中的步骤连接设备，并使用官方工具刷入本项目的 `FoloToy-AI-Passport-full.bin`。
+
+> **注意**：烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
+> [固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
+
+<details>
+<summary>命令行刷写（可选）</summary>
+
+如果使用 `esptool` 等命令行工具，这个合并镜像写入偏移 `0x0`：
 
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 FoloToy-AI-Passport-full.bin
 ```
 
-> **注意**：烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
-> [固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
+</details>
 
 ### 从源码构建
 
@@ -127,11 +142,15 @@ idf.py build                     # 激活 ESP-IDF 之后
 （同时归档到固件调试包）生成合并镜像，项目构建也会输出
 `build/FoloToy-AI-Passport-full.bin`。
 
+刷入时请按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/) 操作；
+若使用命令行工具，将镜像写入偏移 `0x0`：
+
 ```bash
 esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 ```
 
-### 测试
+<details>
+<summary>测试详情与模拟器验证范围</summary>
 
 - `tests/test_ppt_timer.c` — 计时器运算、格式化与进位。
 - `tests/test_ui_fui_ppt_layout.c` — 240 × 320 下的布局几何、不重叠约束，以及颜色与动作文字映射。
@@ -143,8 +162,11 @@ esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 
 固件行为也在 PassportSim 中验证过（启动、`OK` 配对并用真实广播扫描看到
 `PPT-Remote`、解绑预备、空闲/PAIRING/HOLD DOWN 界面）。模拟器的脚本化 BLE central
-无法完成 SMP 绑定，因此 `READY`、`LIVE`、`CONNECTED` 的渲染由主机侧布局与状态测试
-验证，而非模拟器截图；仍需在真机上用真实主机做验收。
+无法完成 SMP 绑定；上方 Hero 与界面中的 `READY` / `LIVE` 工作状态截图由仅用于截图的
+临时构建拍摄：真实 UI 与状态机保持不变，只绕过主机认证与 HID 指示 I/O。因此这些截图
+仍是界面示意，不等同于端到端主机验收；真机验收仍需用真实主机完成。
+
+</details>
 
 ## 兼容性与限制
 
