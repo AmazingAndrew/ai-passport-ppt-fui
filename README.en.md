@@ -21,12 +21,10 @@
 
 ## Interface
 
-![AI Passport hardware with the PPT Remote working interface: READY, LIVE (next slide), LIVE (previous slide)](assets/images/readme-ppt-controller-screens.png)
+![PPT Remote working interface: READY, LIVE (next slide), LIVE (previous slide)](assets/images/readme-ppt-controller-screens.png)
 
-*AI Passport hardware and interface preview; the hardware appearance comes from
-PassportSim and matches the simulator. Left to right: `READY` (host connected),
-`LIVE` (timer running, `NEXT` after `DOWN`), and `LIVE` (timer running, `PREV`
-after `UP`).*
+*Left to right: `READY` (host connected), `LIVE` (timer running, `NEXT` after
+`DOWN`), and `LIVE` (timer running, `PREV` after `UP`).*
 
 <details>
 <summary>Screen regions and state chips</summary>
@@ -188,12 +186,9 @@ release workflow above.
 
 Firmware behaviour was also exercised in PassportSim (boot, `OK` pairing with a
 real advertising scan for `PPT-Remote`, reset-combo arm, idle/PAIRING/HOLD DOWN
-screens). The simulator's scripted BLE central does not complete SMP bonding;
-the `READY` / `LIVE` working-state captures above come from a screenshot-only
-build that keeps the real UI and state machine and only bypasses host
-authentication and HID indication I/O. They are interface previews, not an
-end-to-end host acceptance test; on-device acceptance with a real host is still
-required.
+screens). The simulator's scripted BLE central does not complete SMP bonding, so
+end-to-end `READY` / `LIVE` connections still need on-device acceptance with a
+real host.
 
 </details>
 

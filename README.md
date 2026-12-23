@@ -5,7 +5,7 @@
 # PPT 翻页笔（FUI 风格）
 
 <p align="center">
-  <img src="assets/images/readme-ppt-controller-hero-zh.png" width="100%" alt="PPT翻页笔（FUI风格）在 AI Passport 上的工作界面示意：READY 已连接与 LIVE 放映中">
+  <img src="assets/images/readme-ppt-controller-hero-zh.png" width="100%" alt="PPT翻页笔（FUI风格）工作界面：READY 已连接与 LIVE 放映中">
 </p>
 
 <p align="center">
@@ -20,11 +20,10 @@
 
 ## 界面
 
-![AI Passport 硬件外观与 PPT 翻页笔工作界面：READY、LIVE（下一页）、LIVE（上一页）](assets/images/readme-ppt-controller-screens.png)
+![PPT 翻页笔工作界面：READY、LIVE（下一页）、LIVE（上一页）](assets/images/readme-ppt-controller-screens.png)
 
-*AI Passport 外观与界面示意（硬件外观取自 PassportSim，与模拟器一致）。从左到右依次为：
-`READY`（已连接）、`LIVE`（放映计时中，按 `DOWN` 翻到下一页）、`LIVE`（放映计时中，
-按 `UP` 翻到上一页）。*
+*从左到右依次为：`READY`（已连接）、`LIVE`（放映计时中，按 `DOWN` 翻到下一页）、
+`LIVE`（放映计时中，按 `UP` 翻到上一页）。*
 
 <details>
 <summary>界面分区与状态标签说明</summary>
@@ -162,9 +161,7 @@ esptool.py --chip esp32c3 write_flash 0x0 build/FoloToy-AI-Passport-full.bin
 
 固件行为也在 PassportSim 中验证过（启动、`OK` 配对并用真实广播扫描看到
 `PPT-Remote`、解绑预备、空闲/PAIRING/HOLD DOWN 界面）。模拟器的脚本化 BLE central
-无法完成 SMP 绑定；上方 Hero 与界面中的 `READY` / `LIVE` 工作状态截图由仅用于截图的
-临时构建拍摄：真实 UI 与状态机保持不变，只绕过主机认证与 HID 指示 I/O。因此这些截图
-仍是界面示意，不等同于端到端主机验收；真机验收仍需用真实主机完成。
+无法完成 SMP 绑定，因此 `READY` / `LIVE` 的端到端连接仍需在真机上用真实主机验收。
 
 </details>
 
