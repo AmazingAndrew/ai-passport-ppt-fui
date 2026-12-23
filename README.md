@@ -63,9 +63,10 @@
 
 ## 快速开始
 
-1. **烧录固件** — 从[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+1. **烧录固件** — 打开 [AI Passport 玩法页面](https://ai-passport.folotoy.cn/plays/3625/)，
+   按页面指引直接刷入本玩法；也可从[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
    下载 `FoloToy-AI-Passport-full.bin`，并按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/)
-   的步骤连接设备、完成刷写。
+   的步骤手动刷写。
 2. **配对** — 开机按一下 `OK`，屏幕进入 `PAIRING`；在电脑蓝牙设置里连接 `PPT-Remote`，
    连上后状态变为 `READY`。
 3. **演示** — 单击 `UP` / `DOWN` 翻页，单击 `OK` 开始放映并启动计时，长按 `OK` 退出并归零计时。
@@ -109,8 +110,10 @@ BLE 键盘无法询问主机运行的是哪个系统或哪个演示软件，因�
 [最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
 （见 [`.github/workflows/build-firmware.yml`](.github/workflows/build-firmware.yml)）。
 
-刷写方式请以 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/) 为准：
-按其中的步骤连接设备，并使用官方工具刷入本项目的 `FoloToy-AI-Passport-full.bin`。
+推荐通过 [AI Passport 玩法页面](https://ai-passport.folotoy.cn/plays/3625/) 直接刷入本玩法。
+如需手动刷写，请从[最新 Release](https://github.com/AmazingAndrew/ai-passport-ppt-fui/releases/latest)
+下载 `FoloToy-AI-Passport-full.bin`，并按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/)
+连接设备、使用官方工具刷入。
 
 > **注意**：烧录该镜像会替换出厂固件，并可能清空已保存的数据；参见
 > [固件布局](docs/development/engineering/firmware-layout.zh_CN.md#烧录与已存数据)。
@@ -141,7 +144,8 @@ idf.py build                     # 激活 ESP-IDF 之后
 （同时归档到固件调试包）生成合并镜像，项目构建也会输出
 `build/FoloToy-AI-Passport-full.bin`。
 
-刷入时请按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/) 操作；
+刷入时建议通过 [AI Passport 玩法页面](https://ai-passport.folotoy.cn/plays/3625/) 在线刷入；
+如需手动刷写，请按 [AI Passport 官方指引](https://ai-passport.folotoy.cn/guides/) 操作。
 若使用命令行工具，将镜像写入偏移 `0x0`：
 
 ```bash
