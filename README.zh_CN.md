@@ -4,6 +4,10 @@
 
 # PPT 控制器 — FUI 版
 
+<p align="center">
+  <img src="assets/images/readme-ppt-controller-cover.png" width="420" alt="PPT翻页笔（FUI风格）">
+</p>
+
 面向 **FoloToy AI Passport**（ESP32-C3、8 MB Flash、240 × 320 屏幕、三颗按键）的
 BLE HID 演示遥控器。设备以标准蓝牙键盘 `PPT-Remote` 广播，电脑端无需接收器、适配器
 或安装软件，只需在系统蓝牙设置里配对一次。

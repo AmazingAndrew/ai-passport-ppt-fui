@@ -4,6 +4,10 @@
 
 # PPT Controller — FUI Edition
 
+<p align="center">
+  <img src="assets/images/readme-ppt-controller-cover.png" width="420" alt="PPT remote cover in FUI style">
+</p>
+
 A BLE HID presentation remote for **FoloToy AI Passport** (ESP32-C3, 8 MB Flash,
 240 × 320 display, three buttons). The device advertises as a standard Bluetooth
 keyboard named `PPT-Remote`, so no receiver, dongle, or host app is required —
